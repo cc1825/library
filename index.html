@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>조용한 문학 서재</title>
+  <meta name="description" content="클래식 원서를 조용히 읽는 문학 서재 — 면도날, 달과 6펜스, 제인 에어, 죄와 벌, 이방인 등 15권">
+  <meta name="theme-color" content="#1d302b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="서재">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-theme="sepia">
+
+  <!-- ============================ SHELF VIEW ============================ -->
+  <main id="shelfView" class="shelf-view">
+    <header class="shelf-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="46" height="46" fill="none">
+            <path d="M8 46c9-3 17-2 24 2 7-4 15-5 24-2V17c-9-3-17-2-24 2-7-4-15-5-24-2v29Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+            <path d="M32 19v29" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M14 24c5-1.4 9-.8 13 1M14 31c5-1.4 9-.8 13 1M14 38c5-1.4 9-.8 13 1M37 25c4-1.8 8-2.4 13-1M37 32c4-1.8 8-2.4 13-1M37 39c4-1.8 8-2.4 13-1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".65"/>
+            <path d="M41 15v15l4-3.2 4 3.2V15" fill="currentColor" opacity=".85"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <p class="eyebrow">THE QUIET LIBRARY</p>
+          <h1>조용한 문학 서재</h1>
+          <p class="brand-sub">시간이 지나도 빛을 잃지 않는 열여섯 권의 원서</p>
+        </div>
+      </div>
+      <button id="shelfSettingsBtn" class="ghost-icon-btn" aria-label="서재 설정" title="서재 설정">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 12a7.2 7.2 0 0 0-.1-1.2l2-1.5-1.9-3.3-2.3 1a7 7 0 0 0-2.1-1.2L14.4 3h-3.8l-.4 2.6a7 7 0 0 0-2.1 1.2l-2.3-1-1.9 3.3 2 1.5a7.2 7.2 0 0 0 0 2.4l-2 1.5 1.9 3.3 2.3-1a7 7 0 0 0 2.1 1.2l.4 2.6h3.8l.4-2.6a7 7 0 0 0 2.1-1.2l2.3 1 1.9-3.3-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg>
+      </button>
+    </header>
+
+    <p class="shelf-quote">“책은 읽는 사람의 시간 속에서 다시 태어난다.”</p>
+
+    <section id="continueBanner" class="continue-banner" hidden aria-label="이어서 읽기"></section>
+
+    <nav id="genreTabs" class="genre-tabs" aria-label="장르별 보기"></nav>
+
+    <section id="shelfRows" class="shelf-rows" aria-label="책장"></section>
+
+    <footer class="shelf-foot">
+      <span>FadedPage · Project Gutenberg · 위키문헌 퍼블릭 도메인 원문</span>
+    </footer>
+  </main>
+
+  <!-- ============================ READER VIEW ============================ -->
+  <main id="readerView" class="reader-view" data-theme="sepia" hidden>
+    <header class="reader-top" id="readerTop">
+      <div class="reader-left">
+        <button id="homeBtn" class="reader-icon-btn" aria-label="서재로 돌아가기" title="서재">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+        </button>
+        <button id="drawerBtn" class="reader-icon-btn" aria-label="목차와 책갈피 열기" title="목차 · 책갈피 · 밑줄">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        </button>
+      </div>
+      <div class="reader-title">
+        <span id="readerBookTitle"></span>
+        <small id="readerChapterLabel"></small>
+      </div>
+      <div class="reader-actions">
+        <button id="ribbonBtn" class="reader-icon-btn ribbon-btn" aria-label="이 쪽에 책갈피 꽂기" aria-pressed="false" title="책갈피">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z"/></svg>
+        </button>
+        <button id="settingsBtn" class="reader-icon-btn" aria-label="읽기 설정" title="읽기 설정">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 12a7.2 7.2 0 0 0-.1-1.2l2-1.5-1.9-3.3-2.3 1a7 7 0 0 0-2.1-1.2L14.4 3h-3.8l-.4 2.6a7 7 0 0 0-2.1 1.2l-2.3-1-1.9 3.3 2 1.5a7.2 7.2 0 0 0 0 2.4l-2 1.5 1.9 3.3 2.3-1a7 7 0 0 0 2.1 1.2l.4 2.6h3.8l.4-2.6a7 7 0 0 0 2.1-1.2l2.3 1 1.9-3.3-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="reader-stage" id="readerStage">
+      <!-- PAGE MODE -->
+      <div id="pageMode" class="page-mode">
+        <div class="book-frame" id="bookFrame">
+          <div class="book-shell" id="bookShell">
+            <div class="paper-grain" aria-hidden="true"></div>
+            <div class="page-viewport" id="pageViewport">
+              <div class="flow" id="bookFlow"></div>
+            </div>
+            <div class="spine-shade" id="spineShade" aria-hidden="true"></div>
+            <div class="sheet-leaf" id="turnSheet" aria-hidden="true"></div>
+            <div class="ribbon-marker" id="pageRibbonMarker" aria-hidden="true" hidden></div>
+            <button class="edge-tap edge-prev" id="edgePrev" aria-label="이전 쪽"></button>
+            <button class="edge-tap edge-next" id="edgeNext" aria-label="다음 쪽"></button>
+          </div>
+        </div>
+        <div class="page-nav" id="pageNav">
+          <button id="prevBtn" class="nav-arrow" aria-label="이전 쪽">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+          </button>
+          <span id="pageIndicator" class="page-indicator">p. 1 / 1</span>
+          <button id="nextBtn" class="nav-arrow" aria-label="다음 쪽">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- SCROLL MODE -->
+      <div id="scrollMode" class="scroll-mode" hidden>
+        <article class="scroll-paper" id="scrollPaper"></article>
+        <div class="scroll-chapter-nav">
+          <button id="scrollPrevChapter" class="soft-btn">‹ 이전 장</button>
+          <button id="scrollNextChapter" class="soft-btn">다음 장 ›</button>
+        </div>
+        <div class="scroll-meter" id="scrollMeter">p. 1 / 1</div>
+      </div>
+    </div>
+
+    <!-- WORD POPUP -->
+    <div id="wordPopup" class="word-popup" hidden role="dialog" aria-live="polite"></div>
+
+    <!-- SENTENCE SHEET -->
+    <div id="sheetBackdrop" class="sheet-backdrop" hidden></div>
+    <section id="sentenceSheet" class="bottom-sheet" hidden aria-label="문장 해석과 주석"></section>
+  </main>
+
+  <!-- ============================ DRAWER ============================ -->
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="drawer" class="drawer" hidden aria-label="목차와 기록">
+    <div class="drawer-head">
+      <div class="drawer-book">
+        <span id="drawerBookTitle"></span>
+        <small id="drawerBookAuthor"></small>
+      </div>
+      <button id="drawerClose" class="icon-close" aria-label="닫기">✕</button>
+    </div>
+    <div class="drawer-tabs" role="tablist">
+      <button class="drawer-tab active" data-tab="toc" role="tab">목차</button>
+      <button class="drawer-tab" data-tab="bookmarks" role="tab">책갈피</button>
+      <button class="drawer-tab" data-tab="notes" role="tab">밑줄·메모</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </aside>
+
+  <!-- ============================ SETTINGS ============================ -->
+  <div id="settingsBackdrop" class="modal-backdrop" hidden></div>
+  <section id="settingsModal" class="settings-modal" hidden aria-label="읽기 설정"></section>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="js/ko-glossary.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

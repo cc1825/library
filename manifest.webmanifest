@@ -1,0 +1,17 @@
+{
+  "name": "조용한 문학 서재",
+  "short_name": "서재",
+  "description": "클래식 원서를 조용히 읽는 문학 서재 — 면도날, 달과 6펜스, 제인 에어, 죄와 벌, 이방인, 한국 근대 문학 단편선까지 16권",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#e3d8c5",
+  "theme_color": "#1d302b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
