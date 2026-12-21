@@ -239,6 +239,7 @@ img { -webkit-user-drag: none; }
   display: flex; flex-direction: column;
   cursor: pointer; outline: none;
   -webkit-tap-highlight-color: transparent;
+  container-type: inline-size;
 }
 .cover-wrap {
   position: relative;
@@ -286,17 +287,21 @@ img { -webkit-user-drag: none; }
   mix-blend-mode: screen;
 }
 .lang-badge {
-  position: absolute; left: 8px; top: 8px; z-index: 5;
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 3px 8px 3px 6px;
-  font-family: var(--ko-serif); font-size: 10.5px; letter-spacing: .01em;
-  color: #f6ead2; background: rgba(26, 22, 18, .78);
-  border: 1px solid rgba(240, 220, 180, .28);
-  border-radius: 999px; backdrop-filter: blur(4px);
-  box-shadow: 0 2px 5px rgba(0,0,0,.25);
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; gap: 3px;
+  height: 15px; padding: 0 6px 0 4px;
+  font-family: var(--ko-serif); font-size: 9.5px; line-height: 1; letter-spacing: .01em;
+  color: var(--shelf-accent-deep); background: rgba(146, 115, 71, .13);
+  border: 1px solid rgba(105, 80, 48, .30);
+  border-radius: 999px;
   white-space: nowrap;
 }
-.lang-badge .flag { font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; font-size: 11.5px; }
+.lang-badge .flag { font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; font-size: 10px; line-height: 1; }
+.lang-badge .badge-qual { display: inline; }
+/* 카드가 좁아지면 배지가 저자 이름을 덜 가리게 "원문"을 줄인다 */
+@container (max-width: 200px) {
+  .lang-badge .badge-qual { display: none; }
+}
 .progress-ribbon {
   position: absolute; right: 6px; bottom: 6px; z-index: 4;
   padding: 2px 7px; border-radius: 999px;
@@ -317,13 +322,16 @@ img { -webkit-user-drag: none; }
 .book-title-orig {
   margin: 1px 0 0;
   font-family: var(--display); font-style: italic; font-size: 14.5px; color: var(--shelf-ink-soft);
-  line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  line-height: 1.25; min-height: 1.25em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .book-author {
   margin: 2px 0 0;
+  display: flex; align-items: center; gap: 6px;
+  height: 16px;
   font-family: var(--ko-serif); font-size: 12px; color: var(--shelf-ink-faint); letter-spacing: .01em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.book-author-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
 .book-blurb {
   margin: 7px 0 0;
   font-family: var(--ko-serif); font-size: 12.5px; line-height: 1.62; color: var(--shelf-ink-soft);
@@ -1109,7 +1117,8 @@ body[data-reader-theme="night"] .gem-msg.err { color: #e39388; }
   .book-blurb { font-size: 11.5px; margin-top: 5px; line-height: 1.55; min-height: calc(1.55em * 2); }
   .book-progress { margin-top: 8px; gap: 6px; }
   .book-progress .pct { font-size: 10px; }
-  .lang-badge { font-size: 9.5px; padding: 2px 7px 2px 5px; left: 6px; top: 6px; }
+  .lang-badge { height: 14px; font-size: 9px; padding: 0 5px 0 3px; gap: 2px; }
+  .lang-badge .flag { font-size: 9.5px; }
 
   .reader-top { min-height: 48px; padding: 4px 6px; padding-top: calc(4px + env(safe-area-inset-top)); }
   #readerBookTitle { font-size: 15px; }
@@ -1129,6 +1138,11 @@ body[data-reader-theme="night"] .gem-msg.err { color: #e39388; }
   .settings-modal { border-radius: 18px; max-height: 90vh; }
   .set-group { padding-left: 16px; padding-right: 16px; }
   .set-head { padding: 14px 16px 11px; }
+}
+
+@media (max-width: 480px) {
+  /* 아주 좁은 폰 화면에서는 저자 줄 간격을 더 좁혀 이름이 조금 더 보이게 */
+  .book-author { gap: 4px; }
 }
 
 @media (max-height: 620px) {

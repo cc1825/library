@@ -1542,21 +1542,21 @@
     const prog = state.progress[book.id];
     const pct = prog ? clamp(Math.round(prog.pct || 0), 0, 100) : 0;
     let badge = '';
-    if (book.lang === 'fr') badge = '<span class="lang-badge"><span class="flag">🇫🇷</span> 프랑스어 원문</span>';
-    else if (book.lang === 'ko') badge = '<span class="lang-badge"><span class="flag">🇰🇷</span> 한국어 원문</span>';
-    const showOrig = book.title && book.title !== book.titleKo;
+    if (book.lang === 'fr') badge = '<span class="lang-badge"><span class="flag">🇫🇷</span> 프랑스어<span class="badge-qual"> 원문</span></span>';
+    else if (book.lang === 'ko') badge = '<span class="lang-badge"><span class="flag">🇰🇷</span> 한국어<span class="badge-qual"> 원문</span></span>';
+    const origText = (book.title && book.title !== book.titleKo) ? book.title : (book.titleEn || '');
     return '<article class="book-card' + (pct > 0 ? ' has-progress' : '') + '" data-slug="' + esc(book.id) + '" tabindex="0" role="button" aria-label="' + esc(book.titleKo) + ' 열기">' +
       '<div class="cover-wrap">' +
       '<div class="book-3d">' +
       '<img class="cover-img" src="' + esc(book.cover) + '" alt="' + esc(book.titleKo) + ' 표지" loading="lazy">' +
       '<span class="cover-glint"></span>' +
-      '</div>' + badge +
+      '</div>' +
       '<span class="progress-ribbon">' + (pct > 0 ? pct + '%' : '새 책') + '</span>' +
       '</div>' +
       '<div class="book-meta">' +
       '<h3 class="book-title-ko">' + esc(book.titleKo) + '</h3>' +
-      (showOrig ? '<p class="book-title-orig">' + esc(book.title) + '</p>' : '') +
-      '<p class="book-author">' + esc(book.authorKo || book.author) + '</p>' +
+      '<p class="book-title-orig"' + (origText ? '' : ' aria-hidden="true"') + '>' + esc(origText) + '</p>' +
+      '<p class="book-author"><span class="book-author-name">' + esc(book.authorKo || book.author) + '</span>' + badge + '</p>' +
       '<p class="book-blurb">' + esc(book.blurb || '') + '</p>' +
       '<div class="book-progress"><div class="bar"><i style="width:' + pct + '%"></i></div><span class="pct' + (pct > 0 ? ' read' : '') + '">' + (pct > 0 ? pct + '% 읽음' : '아직 읽지 않음') + '</span></div>' +
       '</div></article>';
