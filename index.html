@@ -88,7 +88,6 @@
               <div class="flow" id="bookFlow"></div>
             </div>
             <div class="spine-shade" id="spineShade" aria-hidden="true"></div>
-            <div class="sheet-leaf" id="turnSheet" aria-hidden="true"></div>
             <div class="ribbon-marker" id="pageRibbonMarker" aria-hidden="true" hidden></div>
             <button class="edge-tap edge-prev" id="edgePrev" aria-label="이전 쪽"></button>
             <button class="edge-tap edge-next" id="edgeNext" aria-label="다음 쪽"></button>
@@ -122,6 +121,17 @@
     <!-- SENTENCE SHEET -->
     <div id="sheetBackdrop" class="sheet-backdrop" hidden></div>
     <section id="sentenceSheet" class="bottom-sheet" hidden aria-label="문장 해석과 주석"></section>
+
+    <!-- ORIGINAL AUDIO BAR -->
+    <footer id="audioBar" class="audio-bar" hidden aria-label="원음 듣기">
+      <button id="abPlay" class="ab-play" type="button" aria-label="재생" aria-pressed="false" title="재생">
+        <svg class="ab-ico ab-ico-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8.4 5.4v13.2L18.6 12z"/></svg>
+        <svg class="ab-ico ab-ico-pause" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8.3 5.6h2.7v12.8H8.3zM13 5.6h2.7v12.8H13z"/></svg>
+      </button>
+      <input id="abSeek" class="ab-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="재생 위치">
+      <span id="abTime" class="ab-time">0:00 / 0:00</span>
+      <button id="abRate" class="ab-rate" type="button" aria-label="재생 속도" title="재생 속도">1×</button>
+    </footer>
   </main>
 
   <!-- ============================ DRAWER ============================ -->

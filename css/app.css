@@ -302,6 +302,19 @@ img { -webkit-user-drag: none; }
 @container (max-width: 200px) {
   .lang-badge .badge-qual { display: none; }
 }
+/* 원음이 있는 책 표시 — 표지 위에 얹는 작은 단색 헤드폰 아이콘 (흐름·줄 높이에 영향 없음) */
+.audio-mark {
+  position: absolute; left: 7px; top: 7px; z-index: 5;
+  width: 21px; height: 21px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: rgba(247, 240, 223, .88);
+  border: 1px solid rgba(105, 80, 48, .28);
+  color: var(--shelf-accent-deep);
+  box-shadow: 0 1px 3px rgba(45, 28, 12, .18);
+  pointer-events: none;
+}
+.audio-mark svg { width: 12px; height: 12px; display: block; }
+.audio-mark.is-on { color: var(--accent-ink); }
 .progress-ribbon {
   position: absolute; right: 6px; bottom: 6px; z-index: 4;
   padding: 2px 7px; border-radius: 999px;
@@ -465,7 +478,7 @@ body[data-reader-theme="night"] .reader-view {
   flex: 1; min-height: 0;
   display: flex; align-items: center; justify-content: center;
   padding: 6px 0 0;
-  perspective: 2200px;
+  perspective: 1200px;
 }
 .book-shell {
   position: relative;
@@ -659,37 +672,20 @@ p.verse + p { text-indent: 0; }
 .book-shell.double .page-viewport::before { left: 0; background: linear-gradient(90deg, rgba(0,0,0,.08), transparent); }
 .book-shell.double .page-viewport::after { right: 0; background: linear-gradient(270deg, rgba(0,0,0,.08), transparent); }
 
-/* 3D page turn leaf */
-.sheet-leaf {
-  position: absolute; top: 0; bottom: 0; left: var(--page-w); width: var(--page-w);
-  z-index: 6; pointer-events: none; opacity: 0; display: none;
-  background: linear-gradient(90deg, var(--page-bg-2) 0%, var(--page-bg) 60%, color-mix(in srgb, var(--page-bg) 92%, black 8%) 100%);
-  transform-origin: left center;
-  backface-visibility: hidden;
-  box-shadow: -6px 0 20px rgba(0, 0, 0, .18);
-  border-left: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  border-radius: 0 4px 4px 0;
+/* 장 넘김 — 다국어 놀이터(cbTurnNext/cbTurnPrev)와 같은 책장 넘김
+   책등 쪽을 축으로 기울며 슬라이드 + 살짝 페이드, 종이 그림자가 스치는 효과 */
+@keyframes libTurnNext {
+  0% { opacity: 0; transform: translateX(46px) rotateY(-11deg) scale(0.985); filter: drop-shadow(-14px 8px 14px rgba(80, 50, 20, 0.24)); }
+  45% { opacity: 0.72; }
+  100% { opacity: 1; transform: none; filter: drop-shadow(0 0 0 rgba(80, 50, 20, 0)); }
 }
-.sheet-leaf::after {
-  content: ''; position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(255,255,255,.32), transparent 30%, rgba(0,0,0,.10) 100%);
-  mix-blend-mode: soft-light;
+@keyframes libTurnPrev {
+  0% { opacity: 0; transform: translateX(-46px) rotateY(11deg) scale(0.985); filter: drop-shadow(14px 8px 14px rgba(80, 50, 20, 0.24)); }
+  45% { opacity: 0.72; }
+  100% { opacity: 1; transform: none; filter: drop-shadow(0 0 0 rgba(80, 50, 20, 0)); }
 }
-.book-shell.single .sheet-leaf { left: 0; }
-.sheet-leaf.show { display: block; }
-.sheet-leaf.next { animation: leafNext .5s cubic-bezier(.32, .04, .46, 1) forwards; }
-.sheet-leaf.prev { animation: leafPrev .5s cubic-bezier(.32, .04, .46, 1) forwards; transform-origin: left center; }
-.book-shell.single .sheet-leaf.prev { transform-origin: left center; }
-@keyframes leafNext {
-  0% { transform: rotateY(0deg); opacity: 1; }
-  55% { opacity: .96; }
-  100% { transform: rotateY(-178deg); opacity: 0; }
-}
-@keyframes leafPrev {
-  0% { transform: rotateY(-178deg); opacity: 0; }
-  12% { opacity: .96; }
-  100% { transform: rotateY(0deg); opacity: 1; }
-}
+.book-shell.lib-turn-next { animation: libTurnNext 0.42s cubic-bezier(0.22, 0.8, 0.3, 1); transform-origin: left center; }
+.book-shell.lib-turn-prev { animation: libTurnPrev 0.42s cubic-bezier(0.22, 0.8, 0.3, 1); transform-origin: right center; }
 
 /* silk ribbon bookmark marker hanging from the top of the page */
 .ribbon-marker {
@@ -775,18 +771,79 @@ body[data-reader-theme="night"] .scroll-paper::before { mix-blend-mode: screen; 
 }
 .scroll-chapter-nav { width: min(100%, 700px); display: flex; justify-content: space-between; gap: 12px; margin-top: 20px; }
 .scroll-meter {
-  position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(10px + var(--audio-bar-h, 0px) + env(safe-area-inset-bottom)); transform: translateX(-50%);
   padding: 4px 13px; border-radius: 999px; background: var(--top-bg); border: 1px solid var(--line);
   font-family: var(--display); font-size: 13px; letter-spacing: .07em; color: var(--ink-soft);
   font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); z-index: 25; pointer-events: none;
 }
 .scroll-meter .pnum { color: var(--ink); font-weight: 600; }
 
+/* ---------------- ORIGINAL AUDIO BAR (LibriVox 원음) ---------------- */
+body { --audio-bar-h: 0px; }
+body.has-audio { --audio-bar-h: 50px; }
+.audio-bar {
+  flex: 0 0 auto; position: relative; z-index: 28;
+  display: flex; align-items: center; gap: 10px;
+  height: calc(50px + env(safe-area-inset-bottom));
+  padding: 0 16px env(safe-area-inset-bottom);
+  background: var(--top-bg);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+}
+.ab-play {
+  flex: 0 0 auto; width: 34px; height: 34px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--line); background: transparent; color: var(--ink);
+  display: grid; place-items: center; cursor: pointer;
+  transition: background .2s, color .2s;
+}
+.ab-play:hover { background: var(--active-bg); }
+.ab-play .ab-ico { display: none; }
+.ab-play .ab-ico-play { display: block; }
+.audio-bar.is-playing .ab-play .ab-ico-play { display: none; }
+.audio-bar.is-playing .ab-play .ab-ico-pause { display: block; }
+.ab-seek {
+  flex: 1 1 auto; min-width: 0; height: 22px; margin: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer;
+  --p: 0%;
+}
+.ab-seek:focus { outline: none; }
+.ab-seek::-webkit-slider-runnable-track {
+  height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--ink-soft) 0 var(--p), color-mix(in srgb, var(--ink) 18%, transparent) var(--p) 100%);
+}
+.ab-seek::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 11px; height: 11px; margin-top: -4.5px; border-radius: 50%;
+  background: var(--page-bg); border: 2px solid var(--ink);
+  box-shadow: 0 0 0 2px var(--top-bg);
+}
+.ab-seek::-moz-range-track {
+  height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.ab-seek::-moz-range-progress { height: 2px; border-radius: 2px; background: var(--ink-soft); }
+.ab-seek::-moz-range-thumb {
+  width: 9px; height: 9px; border-radius: 50%; background: var(--page-bg); border: 2px solid var(--ink);
+}
+.ab-time {
+  flex: 0 0 auto; min-width: 82px; text-align: right;
+  font-family: var(--display); font-size: 13.5px; letter-spacing: .04em;
+  font-variant-numeric: tabular-nums; color: var(--ink-soft); white-space: nowrap;
+}
+.ab-rate {
+  flex: 0 0 auto; min-width: 42px; height: 27px; padding: 0 8px; border-radius: 999px;
+  border: 1px solid var(--line); background: transparent;
+  font-family: var(--display); font-size: 13.5px; font-weight: 600; letter-spacing: .02em;
+  font-variant-numeric: tabular-nums; color: var(--ink-soft); cursor: pointer;
+  transition: background .2s, color .2s;
+}
+.ab-rate:hover { background: var(--active-bg); color: var(--ink); }
+
 /* ==========================================================================
    WORD POPUP
    ========================================================================== */
 .word-popup {
-  position: fixed; left: 50%; bottom: calc(66px + env(safe-area-inset-bottom));
+  position: fixed; left: 50%; bottom: calc(66px + var(--audio-bar-h, 0px) + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: min(calc(100vw - 24px), 440px);
   background: var(--panel); color: var(--panel-ink);
@@ -1078,7 +1135,7 @@ body[data-reader-theme="night"] .gem-msg.err { color: #e39388; }
    TOAST
    ========================================================================== */
 .toast {
-  position: fixed; left: 50%; bottom: calc(74px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(74px + var(--audio-bar-h, 0px) + env(safe-area-inset-bottom)); transform: translateX(-50%);
   z-index: 90; padding: 9px 17px; border-radius: 999px;
   background: rgba(28, 24, 19, .88); color: #f6ecd8;
   font-family: var(--ko-serif); font-size: 12.5px; letter-spacing: .02em;
@@ -1133,7 +1190,12 @@ body[data-reader-theme="night"] .gem-msg.err { color: #e39388; }
   .bottom-sheet { padding-left: 18px; padding-right: 18px; max-height: 80vh; border-radius: 18px 18px 0 0; }
   .sheet-sentence { font-size: 17.5px; }
   .sheet-trans { font-size: 15.5px; }
-  .word-popup { padding: 12px 15px 13px; bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .word-popup { padding: 12px 15px 13px; bottom: calc(62px + var(--audio-bar-h, 0px) + env(safe-area-inset-bottom)); }
+  body.has-audio { --audio-bar-h: 46px; }
+  .audio-bar { height: calc(46px + env(safe-area-inset-bottom)); gap: 8px; padding: 0 11px env(safe-area-inset-bottom); }
+  .ab-play { width: 32px; height: 32px; }
+  .ab-time { min-width: 76px; font-size: 12.5px; }
+  .ab-rate { min-width: 39px; height: 25px; font-size: 12.5px; padding: 0 7px; }
   .wp-word { font-size: 23px; }
   .settings-modal { border-radius: 18px; max-height: 90vh; }
   .set-group { padding-left: 16px; padding-right: 16px; }
