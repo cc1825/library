@@ -543,6 +543,7 @@ body[data-reader-theme="night"] .paper-grain { mix-blend-mode: screen; opacity: 
   word-break: normal;
   hyphens: auto;
   -webkit-hyphens: auto;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .reader-view.lang-ko .flow,
 .reader-view.lang-ko .scroll-flow {
@@ -625,7 +626,10 @@ p.verse + p { text-indent: 0; }
   .w:hover { background: rgba(150, 120, 76, .09); }
 }
 .w.w-active { background: rgba(190, 150, 86, .22); border-radius: 2px; }
-.sentence { border-radius: 2px; transition: background .2s; }
+.sentence {
+  border-radius: 2px; transition: background .2s;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
 .sentence.pressing { background: rgba(165, 125, 70, .14); }
 .sentence.flash { animation: sentFlash 1.8s ease; }
 @keyframes sentFlash {
@@ -765,6 +769,7 @@ p.verse + p { text-indent: 0; }
 body[data-reader-theme="night"] .scroll-paper::before { mix-blend-mode: screen; opacity: .1; }
 .scroll-flow {
   position: relative; z-index: 1;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   font-family: 'EB Garamond', Georgia, 'Noto Serif KR', serif;
   font-size: var(--reader-font); line-height: var(--reader-leading);
   color: var(--ink); text-align: justify; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto;
@@ -900,7 +905,16 @@ body.has-audio { --audio-bar-h: 50px; }
   animation: sheetUp .3s cubic-bezier(.2,.8,.25,1);
 }
 @keyframes sheetUp { from { transform: translate(-50%, 40px); opacity: .5; } to { transform: translate(-50%, 0); opacity: 1; } }
-.sheet-grip { width: 38px; height: 4px; border-radius: 4px; background: var(--line); margin: 4px auto 10px; }
+/* 쓸어 내리기 — 손가락을 따라 내려가는 중 · 손을 뗐을 때 제자리/닫힘으로 미끄러지는 전환 */
+.bottom-sheet.is-dragging {
+  animation: none; transition: none;
+  -webkit-user-select: none; user-select: none;
+  cursor: grabbing;
+}
+.bottom-sheet.is-snapping { transition: transform .24s cubic-bezier(.2,.85,.3,1); }
+.sheet-backdrop.is-dragging { animation: none; transition: none; }
+.sheet-backdrop.is-snapping { transition: opacity .24s ease; }
+.sheet-grip { width: 38px; height: 4px; border-radius: 4px; background: var(--line); margin: 4px auto 10px; cursor: grab; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sheet-kicker {
   font-family: var(--ko-serif); font-size: 11px; letter-spacing: .16em; color: var(--accent-ink);

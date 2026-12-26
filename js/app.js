@@ -98,6 +98,7 @@
     activeSentence: null,
     wordToken: 0,
     sheetToken: 0,
+    sheetGhostUntil: 0,
     drawerTab: 'toc',
     settingsOpen: false,
     progressTimer: null,
@@ -1245,6 +1246,13 @@
     const ann = getAnnotation(sid) || {};
     const chapterLabel = chapterLabelOf(ch);
     const sheet = $('#sentenceSheet');
+    // 쓸어 내리기 드래그가 남긴 모양을 지우고 새 시트로 연다 (올라오는 애니메이션도 다시)
+    sheet.style.transform = '';
+    sheet.style.animation = '';
+    sheet.classList.remove('is-dragging', 'is-snapping');
+    sheet.scrollTop = 0;
+    const back = $('#sheetBackdrop');
+    if (back) { back.style.opacity = ''; back.classList.remove('is-dragging', 'is-snapping'); }
     sheet.innerHTML =
       '<div class="sheet-grip"></div>' +
       '<div class="sheet-head"><div class="sheet-kicker">문장 주석 <span class="sk-chap">' + esc(chapterLabel) + '</span></div><button class="sheet-close" id="sheetClose" aria-label="닫기">✕</button></div>' +
@@ -1314,7 +1322,15 @@
     const sheet = $('#sentenceSheet');
     if (!sheet || sheet.hidden) return;
     sheet.hidden = true;
-    $('#sheetBackdrop').hidden = true;
+    sheet.style.transform = '';
+    sheet.style.animation = '';
+    sheet.classList.remove('is-dragging', 'is-snapping');
+    const back = $('#sheetBackdrop');
+    if (back) {
+      back.hidden = true;
+      back.style.opacity = '';
+      back.classList.remove('is-dragging', 'is-snapping');
+    }
     state.activeSentence = null;
     state.sheetToken++;
     if (!silent) { /* nothing extra */ }
@@ -2006,6 +2022,8 @@
         if (state.gesture !== g || g.moved) return;
         g.longFired = true;
         g.sentenceEl.classList.remove('pressing');
+        // iOS 길게 누르기 전체 선택·콜아웃이 끼어들지 않게 선택을 지우고 시트를 연다
+        try { if (window.getSelection) window.getSelection().removeAllRanges(); } catch (e) {}
         openSentenceSheet(g.sentenceEl);
       }, 450);
     }
@@ -2028,7 +2046,12 @@
     if (g.timer) clearTimeout(g.timer);
     if (g.sentenceEl) g.sentenceEl.classList.remove('pressing');
     state.gesture = null;
-    if (g.longFired) return;
+    if (g.longFired) {
+      // 길게 누르기로 시트를 연 직후 손을 뗄 때 브라우저가 보내는 호환 클릭이
+      // 방금 열린 배경·버튼에 닿아 바로 닫히지 않게 잠깐 클릭을 걷어 낸다
+      state.sheetGhostUntil = Date.now() + 400;
+      return;
+    }
     const dx = e.clientX - g.x, dy = e.clientY - g.y;
     // 가로로 45px 넘게, 세로 움직임보다 더 크게 쓸면 책장을 넘긴다 (다국어 놀이터와 같은 규칙)
     if (g.mode === 'page' && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
@@ -2052,7 +2075,128 @@
     if (!sEl) return;
     e.preventDefault();
     if (state.activeSentence && state.activeSentence.sid === sEl.dataset.sid && !$('#sentenceSheet').hidden) return;
+    try { if (window.getSelection) window.getSelection().removeAllRanges(); } catch (err) {}
     openSentenceSheet(sEl);
+  }
+
+  /* 문장 해석 시트 — 아래로 쓸어 내려 닫기 (다국어 놀이터 #cbSentenceSheet와 같은 감각)
+     · 핸들·헤더(.sheet-grip · .sheet-head)는 어디서나 아래로 끌면 따라 내려온다
+     · 본문은 내부 스크롤이 맨 위(sheet.scrollTop <= 0)일 때만 아래로 당기면 내려온다
+     · 80px 이상 내리거나 빠르게 튕기면 닫힘, 모자라면 탄성 있게 제자리로
+     · 마우스·펜은 Pointer Events, 터치는 Touch Events(본문 스크롤을 가로채지 않도록) */
+  function bindSheetSwipe() {
+    const sheetEl = $('#sentenceSheet');
+    const sheetBackEl = $('#sheetBackdrop');
+    if (!sheetEl) return;
+    let sheetDrag = null;
+    let sheetDragEndAt = 0;
+    const sheetDragBegin = (target, x, y, src) => {
+      if (sheetEl.hidden) return null;
+      const header = !!(target && target.closest && target.closest('.sheet-grip, .sheet-head'));
+      // 메모 입력칸 안에서 끌 때는 글자 선택·입력칸 조작을 막지 않는다
+      if (!header && target && target.closest && target.closest('textarea, input, select')) return null;
+      if (!header && sheetEl.scrollTop > 0) return null;
+      return { src: src, startX: x, startY: y, startT: Date.now(), dy: 0, active: false, locked: false, header: header };
+    };
+    const sheetDragMove = (d, x, y) => {
+      const dx = x - d.startX;
+      const dy = y - d.startY;
+      if (!d.active) {
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        if (d.locked) return;
+        if (Math.abs(dx) > Math.abs(dy)) { d.locked = true; return; }
+        if (dy < 0 && !d.header) { d.locked = true; return; }   // 위로 밀기 = 본문 스크롤에 맡김
+        if (!d.header && sheetEl.scrollTop > 0) { d.locked = true; return; }
+        d.active = true;
+        sheetEl.style.animation = 'none';
+        sheetEl.classList.remove('is-snapping');
+        sheetEl.classList.add('is-dragging');
+        if (sheetBackEl) { sheetBackEl.classList.remove('is-snapping'); sheetBackEl.classList.add('is-dragging'); }
+      }
+      if (d.locked) return;
+      const pull = dy > 0 ? dy : 0;
+      d.dy = pull;
+      sheetEl.style.transform = 'translate(-50%, ' + pull.toFixed(1) + 'px)';
+      if (sheetBackEl) sheetBackEl.style.opacity = String(Math.max(0.12, 1 - pull / 380));
+    };
+    const sheetDragFinish = (d, cancelled) => {
+      if (!d || !d.active) return;
+      sheetDragEndAt = Date.now();
+      state.sheetGhostUntil = Date.now() + 380;
+      sheetEl.classList.remove('is-dragging');
+      if (sheetBackEl) sheetBackEl.classList.remove('is-dragging');
+      const dt = Math.max(1, Date.now() - d.startT);
+      const flick = d.dy > 20 && (d.dy / dt) > 0.5;
+      if (!cancelled && (d.dy >= 80 || flick)) {
+        // 충분히 내렸거나 빠르게 튕겼다 → 아래로 미끄러지며 닫힘 (✕·바깥 탭과 같은 정리)
+        const tk = state.sheetToken;
+        sheetEl.classList.add('is-snapping');
+        if (sheetBackEl) sheetBackEl.classList.add('is-snapping');
+        sheetEl.style.transform = 'translate(-50%, 110%)';
+        if (sheetBackEl) sheetBackEl.style.opacity = '0';
+        setTimeout(() => {
+          if (!sheetEl.hidden && state.sheetToken === tk) closeSentenceSheet();
+        }, 200);
+      } else {
+        // 모자란 드래그 → 탄성 있게 제자리로 복귀
+        sheetEl.classList.add('is-snapping');
+        if (sheetBackEl) sheetBackEl.classList.add('is-snapping');
+        sheetEl.style.transform = '';
+        if (sheetBackEl) sheetBackEl.style.opacity = '';
+        setTimeout(() => {
+          sheetEl.classList.remove('is-snapping');
+          if (sheetBackEl) sheetBackEl.classList.remove('is-snapping');
+        }, 260);
+      }
+    };
+    sheetEl.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return;   // 터치는 아래 touch 이벤트가 맡는다
+      if (e.button !== undefined && e.button !== 0) return;
+      sheetDrag = sheetDragBegin(e.target, e.clientX, e.clientY, 'pointer');
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!sheetDrag || sheetDrag.src !== 'pointer') return;
+      sheetDragMove(sheetDrag, e.clientX, e.clientY);
+    });
+    window.addEventListener('pointerup', () => {
+      if (!sheetDrag || sheetDrag.src !== 'pointer') return;
+      const d = sheetDrag; sheetDrag = null;
+      sheetDragFinish(d, false);
+    });
+    window.addEventListener('pointercancel', () => {
+      if (!sheetDrag || sheetDrag.src !== 'pointer') return;
+      const d = sheetDrag; sheetDrag = null;
+      sheetDragFinish(d, true);
+    });
+    sheetEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      sheetDrag = sheetDragBegin(e.target, t.clientX, t.clientY, 'touch');
+    }, { passive: true });
+    sheetEl.addEventListener('touchmove', (e) => {
+      if (!sheetDrag || sheetDrag.src !== 'touch' || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      sheetDragMove(sheetDrag, t.clientX, t.clientY);
+      if (sheetDrag.active && !sheetDrag.locked && e.cancelable) e.preventDefault();
+    }, { passive: false });
+    sheetEl.addEventListener('touchend', () => {
+      if (!sheetDrag || sheetDrag.src !== 'touch') return;
+      const d = sheetDrag; sheetDrag = null;
+      sheetDragFinish(d, false);
+    });
+    sheetEl.addEventListener('touchcancel', () => {
+      if (!sheetDrag || sheetDrag.src !== 'touch') return;
+      const d = sheetDrag; sheetDrag = null;
+      sheetDragFinish(d, true);
+    });
+    // 드래그를 마친 직후에 생기는 클릭(✕ 버튼 등)은 누른 것으로 치지 않는다
+    sheetEl.addEventListener('click', (e) => {
+      if (Date.now() - sheetDragEndAt < 320) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+  }
+  // 길게 누르기·쓸어 닫기 직후의 호환 클릭은 페이지·배경에 닿기 전에 걷어 낸다
+  function onGhostClick(e) {
+    if (Date.now() < state.sheetGhostUntil) { e.preventDefault(); e.stopPropagation(); }
   }
 
   /* ------------------------------------------------------------------ global bindings */
@@ -2070,6 +2214,8 @@
     $('#edgePrev').addEventListener('click', () => flipPage(-1));
     $('#edgeNext').addEventListener('click', () => flipPage(1));
     $('#sheetBackdrop').addEventListener('click', () => closeSentenceSheet());
+    bindSheetSwipe();
+    document.addEventListener('click', onGhostClick, true);
     $('#scrollPrevChapter').addEventListener('click', () => { if (state.book) goChapter(state.chapterIndex - 1, { to: 'last', dir: -1 }); });
     $('#scrollNextChapter').addEventListener('click', () => { if (state.book) goChapter(state.chapterIndex + 1, { to: 'first', dir: 1 }); });
     const abPlay = $('#abPlay');
