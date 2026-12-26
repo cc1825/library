@@ -99,6 +99,10 @@
     wordToken: 0,
     sheetToken: 0,
     sheetGhostUntil: 0,
+    sheetTs: -1,
+    audioHiTs: -1,
+    tsSlug: null, tsData: null, tsPromise: null, tsSentences: null, sidTs: null, tsEls: null,
+    seg: { on: false, idx: -1, start: 0, end: 0, token: 0, iv: 0, raf: 0, wasPlaying: false },
     drawerTab: 'toc',
     settingsOpen: false,
     progressTimer: null,
@@ -785,6 +789,8 @@
       decorateCurrentChapter();
       layoutScrollChapter(anchorSid || null, opts);
     }
+    applyTsForChapter();
+    if (audio.playing && audio.el && !state.seg.on) paintAudioHighlight(audio.el.currentTime || 0);
     updateReaderHeader();
     updateDrawerIfOpen();
     afterChapterAudio(opts);
@@ -1243,6 +1249,10 @@
     const lang = state.bookMeta.lang || 'en';
     state.activeSentence = { el: sentEl, sid: sid, text: sentence, chapter: ci };
     const token = ++state.sheetToken;
+    // 원음을 듣고 있었으면 잠깐 멈춰 두고, 시트의 '문장 듣기'를 누르면 그 문장 구간만 들려준다
+    if (audio.playing && !state.seg.on) audioPause();
+    const tsIdx = tsIndexForSid(sid);
+    state.sheetTs = tsIdx;
     const ann = getAnnotation(sid) || {};
     const chapterLabel = chapterLabelOf(ch);
     const sheet = $('#sentenceSheet');
@@ -1259,6 +1269,12 @@
       '<blockquote class="sheet-sentence">' + esc(sentence) + '</blockquote>' +
       '<div class="sheet-trans-head"><div class="sheet-sec-label">' + (lang === 'ko' ? '현대어 풀이 · 감상' : '해석 보기') + '</div><span class="src-badge" id="sheetSrc" hidden></span></div>' +
       '<div class="sheet-trans" id="sheetTrans"><div class="wp-loading"><span class="dots"><i></i><i></i><i></i></span><span>' + (lang === 'ko' ? '문장을 풀어 보는 중…' : '문학적으로 옮기는 중…') + '</span></div></div>' +
+      (tsIdx >= 0
+        ? '<div class="sheet-audio-row">' +
+            '<button type="button" class="sheet-audio-btn is-primary" id="sheetPlayFrom" aria-label="여기부터 이어 듣기"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8.4 5.4v13.2L18.6 12z"/></svg><span>여기부터 이어 듣기</span></button>' +
+            '<button type="button" class="sheet-audio-btn" id="sheetSpeak" aria-label="문장 듣기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.6v4.8h3.3L11.6 18V6L7.3 9.6H4z" fill="currentColor" stroke="none"/><path d="M14.8 9.2a4 4 0 0 1 0 5.6"/><path d="M17.3 6.8a7.4 7.4 0 0 1 0 10.4"/></svg><span>문장 듣기</span></button>' +
+          '</div>'
+        : '') +
       '<div class="sheet-divider"></div>' +
       '<div class="annot-row"><span class="annot-label">밑줄 긋기</span><div class="swatches">' +
       '<button class="swatch sw-gold' + (ann.color === 'gold' ? ' on' : '') + '" data-color="gold" aria-label="금빛 밑줄"></button>' +
@@ -1271,6 +1287,10 @@
     sheet.hidden = false;
     $('#sheetBackdrop').hidden = false;
     $('#sheetClose').onclick = () => closeSentenceSheet();
+    const speakBtn = $('#sheetSpeak');
+    if (speakBtn) { speakBtn.onclick = toggleSheetSpeak; paintSheetAudioButtons(); }
+    const fromBtn = $('#sheetPlayFrom');
+    if (fromBtn) fromBtn.onclick = playFromSheet;
 
     sheet.querySelectorAll('.swatch').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1331,6 +1351,8 @@
       back.style.opacity = '';
       back.classList.remove('is-dragging', 'is-snapping');
     }
+    if (state.seg.on) stopAudioSegment(false);
+    state.sheetTs = -1;
     state.activeSentence = null;
     state.sheetToken++;
     if (!silent) { /* nothing extra */ }
@@ -1703,22 +1725,32 @@
     el.preload = 'metadata';
     el.addEventListener('loadedmetadata', () => {
       if (isFinite(el.duration) && el.duration > 0 && !audio.dur) audio.dur = el.duration;
-      if (audio.pendingSeek != null) {
-        const t = audio.pendingSeek; audio.pendingSeek = null;
-        try { el.currentTime = t; } catch (e) {}
-      }
+      applyPendingAudioSeek();
       paintAudioTime();
     });
-    el.addEventListener('play', () => { audio.playing = true; audio.lastSave = 0; paintAudioUI(); saveAudioPos(true); });
-    el.addEventListener('playing', () => { audio.playing = true; paintAudioUI(); });
+    el.addEventListener('canplay', () => { applyPendingAudioSeek(); });
+    el.addEventListener('playing', () => {
+      applyPendingAudioSeek();
+      audio.playing = true; paintAudioUI();
+      if (!state.seg.on && state.tsSentences) paintAudioHighlight(el.currentTime || 0);
+    });
+    el.addEventListener('play', () => { if (!state.seg.on) { audio.playing = true; audio.lastSave = 0; paintAudioUI(); saveAudioPos(true); } });
     el.addEventListener('pause', () => {
+      if (state.seg.on) return;
       if (audio.playing) saveAudioPos(true);
       audio.playing = false;
       paintAudioUI();
     });
     el.addEventListener('timeupdate', () => {
+      if (state.seg.on) return;
       if (!audio.dragging) paintAudioTime();
-      if (audio.playing) saveAudioPos(false);
+      if (audio.playing) {
+        saveAudioPos(false);
+        if (state.tsSentences) paintAudioHighlight(el.currentTime || 0);
+      }
+    });
+    el.addEventListener('seeked', () => {
+      if (!state.seg.on && state.tsSentences && audio.playing) paintAudioHighlight(el.currentTime || 0);
     });
     el.addEventListener('ended', onAudioEnded);
     el.addEventListener('error', () => {
@@ -1791,6 +1823,9 @@
       if (audio.el && audio.playing) audio.el.pause();
       audio.playing = false;
       audio.track = -1; audio.loadedUrl = ''; audio.dur = 0; audio.pendingSeek = null;
+      if (state.seg.on) { state.seg.token += 1; state.seg.on = false; state.seg.idx = -1; clearSegWatch(); }
+      state.audioHiTs = -1; clearAudioHighlight();
+      state.tsSentences = null; state.sidTs = null; state.tsEls = null;
       paintAudioUI();
       return;
     }
@@ -1849,6 +1884,13 @@
     const saved = audio.store.books[state.slug];
     if (saved && saved.track === audio.track && saved.time > 0 && sameAudioReadingPos(saved)) {
       return clamp(saved.time, 0, maxT); // 같은 자리에서 멈췄다 — 멈춘 초 그대로
+    }
+    // 문장 타임스탬프가 있으면 지금 화면 맨 위 문장의 시각부터 정확히 시작한다
+    if (state.tsSentences) {
+      if (!state.sidTs) buildSidTsMap();
+      const anchorSid = state.settings.mode === 'page' ? getAnchorSidPage() : getAnchorSidScroll();
+      const tsi = tsIndexForSid(anchorSid);
+      if (tsi >= 0 && state.tsSentences[tsi]) return clamp(state.tsSentences[tsi].s - 0.08, 0, maxT);
     }
     return clamp(audioReadingFraction() * (audio.dur || 0), 0, maxT); // 지금 보는 위치부터
   }
@@ -1939,9 +1981,317 @@
     if (audio.el && !audio.el.paused) audio.el.pause();
     audio.wantPlay = false; audio.playing = false;
     audio.track = -1; audio.loadedUrl = ''; audio.entry = null; audio.dur = 0; audio.pendingSeek = null; audio.lastSave = 0;
+    if (state.seg.on) { state.seg.token += 1; state.seg.on = false; state.seg.idx = -1; clearSegWatch(); }
+    state.audioHiTs = -1; clearAudioHighlight();
+    state.tsSentences = null; state.sidTs = null; state.tsEls = null; state.tsData = null; state.tsSlug = null; state.tsPromise = null;
     const bar = $('#audioBar');
     if (bar) { bar.hidden = true; bar.classList.remove('is-playing'); }
     document.body.classList.remove('has-audio');
+  }
+
+  /* ------------------------------------------------------------------ 문장 타임스탬프 싱크 (원음 + 문장 하이라이트 + 여기부터 이어 듣기)
+     · books/ts/{slug}.json: { tracks: { "트랙번호": { dur, sentences: [{c,p,s,e,t}] } } } (시각은 트랙 시작 기준)
+     · 현재 장에 해당하는 문장만 골라 DOM 문장(.sentence)과 글자로 맞춘다 (다국어 놀이터와 같은 방식)
+     · 하이라이트는 은은한 배경만 (테두리·박스 없음) — 페이퍼·세피아·나이트 3테마 공통 */
+  const SEG_PAD = 0.12;
+
+  function clearDocSelection() {
+    try { const s = window.getSelection ? window.getSelection() : null; if (s && s.removeAllRanges) s.removeAllRanges(); } catch (e) {}
+  }
+
+  function loadTsFor(slug) {
+    const e = audio.data && audio.data[slug];
+    if (!e || !e.ts) return Promise.resolve(null);
+    if (state.tsSlug === slug && state.tsData) { applyTsForChapter(); return Promise.resolve(state.tsData); }
+    if (state.tsSlug === slug && state.tsPromise) return state.tsPromise;
+    state.tsSlug = slug; state.tsData = null; state.tsPromise = null;
+    const p = fetch(e.ts, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => {
+      if (state.tsSlug === slug) state.tsData = (j && j.tracks) ? j : null;
+      return state.tsData;
+    }).catch(() => null).then(d => {
+      if (state.slug === slug) {
+        applyTsForChapter();
+        if (audio.playing && audio.el && !state.seg.on) paintAudioHighlight(audio.el.currentTime || 0);
+      }
+      return d;
+    });
+    state.tsPromise = p;
+    return p;
+  }
+  function normTsText(s) {
+    return String(s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function tsKeyOf(item) { if (item._k === undefined) item._k = normTsText(item.t); return item._k; }
+  function applyTsForChapter() {
+    state.audioHiTs = -1; state.sidTs = null; state.tsEls = null;
+    if (!state.tsData || state.tsSlug !== state.slug || audio.track < 0) { state.tsSentences = null; return null; }
+    const tr = state.tsData.tracks[String(audio.track)];
+    const all = tr && tr.sentences;
+    if (!all || !all.length) { state.tsSentences = null; return null; }
+    const ci = state.chapterIndex;
+    const list = [];
+    for (let i = 0; i < all.length; i++) if (all[i].c === ci) list.push(all[i]);
+    state.tsSentences = list.length ? list : null;
+    if (state.tsSentences) buildSidTsMap();
+    return state.tsSentences;
+  }
+  function buildSidTsMap() {
+    state.sidTs = {}; state.tsEls = {};
+    const list = state.tsSentences;
+    const root = currentFlowRoot();
+    if (!list || !list.length || !root) return;
+    const els = root.querySelectorAll('.sentence');
+    let cursor = 0;
+    for (let i = 0; i < els.length; i++) {
+      const key = normTsText(els[i].textContent);
+      if (!key) continue;
+      let hit = -1;
+      const lim = Math.min(list.length, cursor + 10);
+      for (let j = cursor; j < lim; j++) {
+        if (tsKeyOf(list[j]) === key) { hit = j; break; }
+      }
+      if (hit < 0) {
+        const lim2 = Math.min(list.length, cursor + 6);
+        for (let j = cursor; j < lim2; j++) {
+          const k = tsKeyOf(list[j]);
+          if (!k) continue;
+          const shorter = Math.min(k.length, key.length);
+          if (shorter >= 12 && (k.indexOf(key) >= 0 || key.indexOf(k) >= 0)) { hit = j; break; }
+        }
+      }
+      if (hit >= 0) {
+        const sid = els[i].dataset.sid;
+        state.sidTs[sid] = hit;
+        state.tsEls[hit] = els[i];
+        cursor = Math.max(cursor, hit + 1);
+      }
+    }
+  }
+  function tsIndexForSid(sid) {
+    if (sid == null || !state.tsSentences) return -1;
+    if (!state.sidTs) buildSidTsMap();
+    const v = state.sidTs ? state.sidTs[sid] : undefined;
+    return v == null ? -1 : v;
+  }
+  function clearAudioHighlight() {
+    const root = currentFlowRoot();
+    if (root) root.querySelectorAll('.sentence.is-audio').forEach(el => el.classList.remove('is-audio'));
+  }
+  function findTsEl(idx) {
+    if (!state.sidTs) buildSidTsMap();
+    const el = state.tsEls ? state.tsEls[idx] : null;
+    if (el && document.body.contains(el)) return el;
+    return null;
+  }
+  function revealSentence(el) {
+    if (!el) return;
+    if (state.settings.mode === 'page') {
+      const col = columnOfSid(el.dataset.sid);
+      if (col == null) return;
+      const pg = clamp(Math.floor(col / state.perView), 0, state.pageCount - 1);
+      if (pg !== state.pageIndex) {
+        state.pageIndex = pg;
+        applyPageTransform();
+        updatePageChrome();
+        saveProgressDebounced();
+      }
+    } else {
+      const r = el.getBoundingClientRect();
+      const bottomLimit = window.innerHeight - (document.body.classList.contains('has-audio') ? 116 : 66);
+      if (r.top < 58 || r.bottom > bottomLimit) {
+        try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { try { el.scrollIntoView(); } catch (e2) {} }
+      }
+    }
+  }
+  function paintAudioHighlight(t) {
+    const list = state.tsSentences;
+    if (!list || !list.length) return;
+    let idx = -1;
+    for (let i = 0; i < list.length; i++) {
+      if (t >= list[i].s - 0.06 && t < list[i].e) { idx = i; break; }
+      if (list[i].s - 0.06 > t) break;
+    }
+    if (idx < 0) {
+      const prev = state.audioHiTs;
+      if (prev >= 0 && list[prev] && t >= list[prev].s && t < list[prev].e + 0.75) idx = prev;
+      else return;
+    }
+    if (idx === state.audioHiTs) {
+      const onNow = findTsEl(idx);
+      if (onNow) { if (!onNow.classList.contains('is-audio')) { clearAudioHighlight(); onNow.classList.add('is-audio'); } return; }
+    }
+    const target = findTsEl(idx);
+    if (!target) return;
+    clearAudioHighlight();
+    state.audioHiTs = idx;
+    target.classList.add('is-audio');
+    revealSentence(target);
+  }
+
+  function applyPendingAudioSeek() {
+    const el = audio.el;
+    if (!el || audio.pendingSeek == null || el.readyState < 1) return;
+    const d = (isFinite(el.duration) && el.duration > 0) ? el.duration : (audio.dur || 0);
+    let t = audio.pendingSeek;
+    if (d > 0) t = Math.min(t, Math.max(0, d - 0.3));
+    try { el.currentTime = t; } catch (e) {}
+    audio.pendingSeek = null;
+  }
+
+  /* 해석 시트 '▶ 여기부터 이어 듣기' — 그 문장의 시작(0.1초 앞)으로 시크해 평소 원음 재생처럼 이어 간다 */
+  function audioPlayFromTs(idx) {
+    if (!audio.entry || audio.track < 0) return false;
+    const list = state.tsSentences;
+    const item = list && list[idx];
+    if (!item) return false;
+    const el = ensureAudioEl();
+    if (state.seg.on) stopAudioSegment(false);
+    const url = audioTrackUrl(audio.track);
+    const target = Math.max(0, Number(item.s) - 0.1);
+    audio.lastSave = 0;
+    audio.wantPlay = true;
+    if (audio.loadedUrl !== url) {
+      audio.loadedUrl = url; audio.pendingSeek = target;
+      el.src = url; el.load();
+    } else if (el.readyState >= 1) {
+      try { el.currentTime = target; audio.pendingSeek = null; } catch (e) { audio.pendingSeek = target; }
+    } else {
+      audio.pendingSeek = target;
+    }
+    applyAudioRate();
+    state.audioHiTs = -1; clearAudioHighlight();
+    paintAudioHighlight(Number(item.s) || 0);
+    paintAudioUI();
+    const p = el.play();
+    if (p && p.catch) {
+      p.catch((err) => {
+        if (err && err.name === 'AbortError') return;
+        audio.playing = false; audio.wantPlay = false; paintAudioUI();
+        toast('원음을 재생하지 못했어요. 연결을 확인해 주세요.');
+      });
+    }
+    saveAudioPos(true);
+    return true;
+  }
+
+  /* 해석 시트 '문장 듣기' — 그 문장의 원음 구간만 정확히 재생 (0.12초 여유) */
+  function clearSegWatch() {
+    if (state.seg.iv) { clearInterval(state.seg.iv); state.seg.iv = 0; }
+    if (state.seg.raf && window.cancelAnimationFrame) { try { window.cancelAnimationFrame(state.seg.raf); } catch (e) {} state.seg.raf = 0; }
+  }
+  function paintSheetAudioButtons() {
+    const b1 = $('#sheetSpeak');
+    if (b1) {
+      const mine = state.seg.on && state.sheetTs === state.seg.idx;
+      b1.classList.toggle('is-on', mine);
+      const lbl = b1.querySelector('span');
+      if (lbl) lbl.textContent = mine ? '문장 멈추기' : '문장 듣기';
+    }
+  }
+  function stopAudioSegment(resume) {
+    if (!state.seg.on) { clearSegWatch(); return; }
+    const el = audio.el;
+    const was = state.seg.wasPlaying;
+    state.seg.token += 1; state.seg.on = false; state.seg.idx = -1;
+    clearSegWatch();
+    if (el) { try { el.pause(); } catch (e) {} }
+    audio.playing = false; audio.wantPlay = false;
+    paintSheetAudioButtons(); paintAudioUI(); paintAudioTime();
+    state.audioHiTs = -1; clearAudioHighlight();
+    saveAudioPos(true);
+    if (resume && was) audioStartPlayback(null);
+  }
+  function finishSegment(ok) {
+    const was = state.seg.wasPlaying;
+    state.seg.token += 1; state.seg.on = false; state.seg.idx = -1;
+    clearSegWatch();
+    const el = audio.el;
+    if (el) { try { el.pause(); } catch (e) {} }
+    audio.playing = false; audio.wantPlay = false;
+    paintSheetAudioButtons(); paintAudioUI(); paintAudioTime();
+    state.audioHiTs = -1; clearAudioHighlight();
+    saveAudioPos(true);
+    if (ok && was) audioStartPlayback(null);
+  }
+  function playAudioSegment(idx) {
+    const list = state.tsSentences;
+    const ts = list && list[idx];
+    if (!ts || !audio.entry || audio.track < 0) return false;
+    const el = ensureAudioEl();
+    const seg = state.seg;
+    if (seg.on) stopAudioSegment(false);
+    const wasPlaying = audio.playing || audio.wantPlay;
+    const tok = ++seg.token;
+    const url = audioTrackUrl(audio.track);
+    seg.on = true; seg.idx = idx; seg.wasPlaying = wasPlaying;
+    seg.start = Math.max(0, ts.s - SEG_PAD);
+    seg.end = Math.max(seg.start + 0.3, ts.e + SEG_PAD);
+    audio.playing = false; audio.wantPlay = false;
+    paintSheetAudioButtons(); paintAudioUI();
+    try { el.pause(); } catch (e) {}
+    applyAudioRate();
+
+    function startWatch() {
+      if (tok !== seg.token || !seg.on) return;
+      paintSheetAudioButtons();
+      const chk = () => {
+        if (tok !== seg.token || !seg.on) return;
+        const ct = Number(el.currentTime) || 0;
+        if (ct >= seg.end - 0.03) { finishSegment(true); return; }
+        const target = findTsEl(seg.idx);
+        if (target && !target.classList.contains('is-audio')) {
+          clearAudioHighlight(); target.classList.add('is-audio'); state.audioHiTs = seg.idx;
+        }
+      };
+      seg.iv = setInterval(chk, 50);
+      const loop = () => { if (tok !== seg.token || !seg.on) return; chk(); if (window.requestAnimationFrame) seg.raf = requestAnimationFrame(loop); };
+      if (window.requestAnimationFrame) seg.raf = requestAnimationFrame(loop);
+    }
+    function playNow() {
+      if (tok !== seg.token || !seg.on) return;
+      applyAudioRate();
+      let p;
+      try { p = el.play(); } catch (e) { finishSegment(false); return; }
+      if (p && p.catch) p.catch(() => { if (tok === seg.token && seg.on) finishSegment(false); });
+      startWatch();
+    }
+    function seekAndPlay() {
+      if (tok !== seg.token || !seg.on) return;
+      const target = seg.start;
+      if (audio.loadedUrl === url && el.readyState >= 1 && Math.abs((el.currentTime || 0) - target) <= 0.05) { playNow(); return; }
+      if (audio.loadedUrl !== url) { audio.loadedUrl = url; audio.pendingSeek = target; el.src = url; el.load(); }
+      else audio.pendingSeek = target;
+      let done = false;
+      const deadline = Date.now() + 1800;
+      const poll = () => {
+        if (done || tok !== seg.token || !seg.on) return;
+        if (el.readyState >= 1 && audio.pendingSeek != null) {
+          const d = (isFinite(el.duration) && el.duration > 0) ? el.duration : (audio.dur || 0);
+          const t = d > 0 ? Math.min(target, Math.max(0, d - 0.3)) : target;
+          try { el.currentTime = t; } catch (e) {}
+          audio.pendingSeek = null;
+        }
+        if (el.readyState >= 1 && Math.abs((el.currentTime || 0) - target) <= 0.1) { done = true; playNow(); return; }
+        if (Date.now() > deadline) { done = true; playNow(); return; }
+        setTimeout(poll, 40);
+      };
+      poll();
+    }
+    seekAndPlay();
+    paintAudioTime(seg.start);
+    return true;
+  }
+  function toggleSheetSpeak() {
+    const idx = state.sheetTs;
+    if (idx < 0 || !state.tsSentences || !state.tsSentences[idx]) return;
+    if (state.seg.on && state.seg.idx === idx) { stopAudioSegment(false); return; }
+    playAudioSegment(idx);
+  }
+  function playFromSheet() {
+    const idx = state.sheetTs;
+    if (idx < 0) return;
+    closeSentenceSheet();
+    audioPlayFromTs(idx);
   }
 
   /* ------------------------------------------------------------------ open / close book */
@@ -1986,6 +2336,7 @@
     }
     updateReaderHeader();
     renderChapterContent(anchorSid, { scrollRatio: scrollRatio });
+    if (audio.data && audio.data[slug] && audio.data[slug].ts) loadTsFor(slug);
   }
   function goHome() {
     if (state.book && state.slug) saveProgressNow();
@@ -2018,13 +2369,20 @@
     const g = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, pointerId: e.pointerId, startTime: Date.now(), sentenceEl: sentenceEl, wordEl: wordEl, moved: false, longFired: false, mode: state.settings.mode, timer: null };
     state.gesture = g;
     if (sentenceEl) {
+      clearDocSelection();
       g.timer = setTimeout(() => {
         if (state.gesture !== g || g.moved) return;
         g.longFired = true;
         g.sentenceEl.classList.remove('pressing');
-        // iOS 길게 누르기 전체 선택·콜아웃이 끼어들지 않게 선택을 지우고 시트를 연다
-        try { if (window.getSelection) window.getSelection().removeAllRanges(); } catch (e) {}
+        // iOS 길게 누르기 전체 선택·콜아웃이 끼어들지 않게 선택을 지운다.
+        // Safari 가 시트를 연 직후 늦게 선택 영역을 잡는 경우가 있어 당장 + 다음 프레임 + 50ms + 180ms 에도 다시 비운다
+        clearDocSelection();
+        try { if (window.requestAnimationFrame) requestAnimationFrame(clearDocSelection); } catch (e) {}
+        setTimeout(clearDocSelection, 50);
+        setTimeout(clearDocSelection, 180);
         openSentenceSheet(g.sentenceEl);
+        setTimeout(clearDocSelection, 50);
+        setTimeout(clearDocSelection, 180);
       }, 450);
     }
   }
@@ -2049,6 +2407,8 @@
     if (g.longFired) {
       // 길게 누르기로 시트를 연 직후 손을 뗄 때 브라우저가 보내는 호환 클릭이
       // 방금 열린 배경·버튼에 닿아 바로 닫히지 않게 잠깐 클릭을 걷어 낸다
+      clearDocSelection();
+      setTimeout(clearDocSelection, 60);
       state.sheetGhostUntil = Date.now() + 400;
       return;
     }
@@ -2071,11 +2431,11 @@
   function onContextMenu(e) {
     if ($('#readerView').hidden) return;
     if (!e.target.closest('#pageViewport') && !e.target.closest('#scrollPaper')) return;
+    e.preventDefault();
     const sEl = e.target.closest('.sentence');
     if (!sEl) return;
-    e.preventDefault();
     if (state.activeSentence && state.activeSentence.sid === sEl.dataset.sid && !$('#sentenceSheet').hidden) return;
-    try { if (window.getSelection) window.getSelection().removeAllRanges(); } catch (err) {}
+    clearDocSelection();
     openSentenceSheet(sEl);
   }
 
@@ -2284,8 +2644,28 @@
     stage.addEventListener('pointerup', onPointerUp);
     stage.addEventListener('pointercancel', onPointerCancel);
     stage.addEventListener('contextmenu', onContextMenu);
+    // iOS Safari: 본문에서 시작되는 글자 선택 자체를 막는다 (해석 시트·메모 입력칸은 건드리지 않는다)
+    const inProtectedField = (t) => !!(t && t.closest && t.closest('#sentenceSheet, textarea, input, select, [contenteditable="true"]'));
+    const onSelectStart = (e) => {
+      if (inProtectedField(e.target)) return;
+      if (e.target && e.target.closest && (e.target.closest('#pageViewport') || e.target.closest('#scrollPaper') || e.target.closest('#readerView'))) e.preventDefault();
+    };
+    stage.addEventListener('selectstart', onSelectStart, true);
+    document.addEventListener('selectstart', onSelectStart, true);
+    document.addEventListener('selectionchange', () => {
+      if (!state.book) return;
+      const sel = window.getSelection ? window.getSelection() : null;
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+      const node = sel.anchorNode;
+      const el = node && (node.nodeType === 1 ? node : node.parentElement);
+      if (inProtectedField(el)) return;   // 해석 시트 안 텍스트 선택·복사는 그대로
+      clearDocSelection();
+    });
     // fallback for browsers that only fire pointercancel on touch
-    stage.addEventListener('touchstart', () => {}, { passive: true });
+    stage.addEventListener('touchstart', (e) => {
+      if (inProtectedField(e.target)) return;
+      clearDocSelection();
+    }, { passive: true });
 
     document.addEventListener('pointerdown', (e) => {
       const pop = $('#wordPopup');

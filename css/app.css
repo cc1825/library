@@ -1229,3 +1229,74 @@ body[data-reader-theme="night"] .gem-msg.err { color: #e39388; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
 }
+
+/* ==========================================================================
+   현재 듣고 있는 문장 — 은은한 배경만 (박스·테두리 없음, 3테마 공통)
+   ========================================================================== */
+.sentence.is-audio {
+  background-color: color-mix(in srgb, var(--accent) 17%, transparent);
+  border-radius: 3px;
+  transition: background-color .18s ease;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+body[data-reader-theme="paper"] .sentence.is-audio { background-color: rgba(139, 108, 66, .16); }
+body[data-reader-theme="sepia"] .sentence.is-audio { background-color: rgba(151, 121, 76, .20); }
+body[data-reader-theme="night"] .sentence.is-audio { background-color: rgba(192, 161, 114, .24); }
+
+/* 문장 해석 시트 — 여기부터 이어 듣기 · 문장 듣기 */
+.sheet-audio-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.sheet-audio-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--ko-serif); font-size: 12.5px; letter-spacing: .01em; line-height: 1;
+  border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--panel-ink);
+  padding: 9px 14px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background .18s, border-color .18s, color .18s;
+}
+.sheet-audio-btn:hover { background: var(--active-bg); }
+.sheet-audio-btn.is-primary { border-color: color-mix(in srgb, var(--accent) 56%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-ink); }
+.sheet-audio-btn.is-on { background: var(--accent); border-color: var(--accent); color: #fff9ef; }
+body[data-reader-theme="night"] .sheet-audio-btn.is-on { color: #1b1e22; }
+.sheet-audio-btn svg { flex: 0 0 auto; display: block; }
+
+/* ==========================================================================
+   iOS 길게 누르기 — 본문 전체 선택·콜아웃 차단 (해석 시트·입력칸은 제외)
+   · #sentenceSheet 는 #readerView 밖(형제)이라 이 규칙의 영향을 받지 않는다
+   · touch-action 은 건드리지 않는다 (세로 스크롤·좌우 책장 넘김 유지)
+   ========================================================================== */
+#readerView,
+#readerView .reader-top,
+#readerView .reader-stage,
+#readerView .page-mode,
+#readerView .book-frame,
+#readerView .book-shell,
+#readerView .page-viewport,
+#readerView .flow,
+#readerView .flow *,
+#readerView .scroll-mode,
+#readerView .scroll-paper,
+#readerView .scroll-flow,
+#readerView .scroll-flow *,
+#readerView .page-nav,
+#readerView .scroll-chapter-nav,
+#readerView .scroll-meter {
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+#readerView .flow::selection,
+#readerView .flow ::selection,
+#readerView .scroll-flow::selection,
+#readerView .scroll-flow ::selection {
+  background: transparent !important;
+  color: inherit !important;
+}
+/* 해석 시트 안의 문장·해석은 그대로 선택·복사할 수 있게 둔다 */
+#sentenceSheet,
+#sentenceSheet * {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+#sentenceSheet button, #sentenceSheet button * { -webkit-user-select: none; user-select: none; }
